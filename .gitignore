@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# secrets
+.env
+.env.*
+!.env.example
+
+# results that came back from the cloud, and model files (they live on Modal: python -m ml4v5.update)
+worker/data/
+worker/models/
+*.pt
+*.pth
+*.onnx

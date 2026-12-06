@@ -1,0 +1,25 @@
+[project]
+name = "ml4v5"
+version = "0.1.0"
+description = "Machine learning for VEX V5 match videos: robot tracking, goal stacks, toggles and score estimates"
+readme = "../README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+# The analysis runs in Modal containers (scripts/cloud.py builds them with everything they need). This computer
+# needs the Modal client, plus yt-dlp (with ffmpeg and its JavaScript runtime) for the download fallback: when
+# YouTube refuses the cloud, the video is downloaded here and uploaded, nothing more.
+dependencies = [
+    "modal>=1.6.4",
+    "yt-dlp[default]>=2026.11.23",
+    "imageio-ffmpeg>=0.6.0",
+    "deno>=2.9.8",
+]
+
+# Publishing a match to a database (ml4v5.upload without --to-dir, ml4v5.worker) is optional:
+#   pip install ".[publish]"    or    uv sync --extra publish
+[project.optional-dependencies]
+publish = ["supabase>=2.34.1"]
+
+[build-system]
+requires = ["uv_build>=0.13.10,<0.14.0"]
+build-backend = "uv_build"
