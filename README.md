@@ -60,6 +60,7 @@ continues where it stopped when you run the same command again. The finished fil
 ```
 uv run python -m ml4v5.analyse --confirm <match> --alliance red|blue [--swap]   # fix which robot is which team
 uv run python -m ml4v5.analyse --forget <match>                                # delete a match from Modal
+uv run python -m ml4v5.analyse --rescore <match>                               # redo stacks + team play from the saved readings
 uv run python -m ml4v5.upload <match> --to-dir <folder>                         # the replay files, as plain files
 python scripts/stacks_summary.py <match>                                       # the score and every Goal
 python scripts/sanity.py <match>                                               # the physics check of the tracks

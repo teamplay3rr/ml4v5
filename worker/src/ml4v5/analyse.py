@@ -5,10 +5,13 @@ the finished files in worker/data/analysis/<match>/.
       [--match "Qualifier #62"] [--start <s>] [--driver-start <s>]
   python -m ml4v5.analyse --confirm <match> --alliance red|blue [--swap] [--run-id <id>] [--rev <rev>]
   python -m ml4v5.analyse --forget <match>
+  python -m ml4v5.analyse --rescore <match>
 
 --confirm  says which robot of an alliance is which team (keep or --swap the two partners); the match is re-scored
            in the cloud and its files come back.
 --forget   deletes a match from the cloud storage (its clip too, when no other match uses it).
+--rescore  redoes a finished match's goal stacks and team play from its saved stack readings (no video pass, seconds),
+           e.g. after new stack rules; its files come back.
 
 Needs a Modal account (the free plan includes monthly credits): `modal token new` once. A run that stops
 (network, a refused download) continues where it stopped when the same command is run again. When YouTube keeps
@@ -31,7 +34,7 @@ STAGES = ("analyze", "sam2", "finish", "stacks", "scouting")
 PLAN_TRIES = 3                                      # a refused YouTube download is retried in a fresh container
 
 
-STAGE_FUNCTIONS = ("plan", *STAGES, "collect", "confirm", "forget", "models_manifest", "sync_models")
+STAGE_FUNCTIONS = ("plan", *STAGES, "collect", "confirm", "rescore", "forget", "models_manifest", "sync_models")
 
 
 def deployed_app() -> str | None:
@@ -128,10 +131,11 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--run-id", default="", help="with --confirm: the tracking run the names were checked on")
     ap.add_argument("--rev", default="", help="with --confirm: the file revision the names were checked on")
     ap.add_argument("--forget", metavar="MATCH", help="delete MATCH from the cloud storage")
+    ap.add_argument("--rescore", metavar="MATCH", help="redo MATCH's goal stacks and team play from its saved readings")
     ap.add_argument("--no-update-check", action="store_true", help="do not look for new scripts or model files")
     a = ap.parse_args(argv)
-    if sum(bool(x) for x in (a.link, a.confirm, a.forget)) != 1:
-        ap.error("give a YouTube link, --confirm MATCH or --forget MATCH")
+    if sum(bool(x) for x in (a.link, a.confirm, a.forget, a.rescore)) != 1:
+        ap.error("give a YouTube link, --confirm MATCH, --rescore MATCH or --forget MATCH")
     if a.confirm and not a.alliance:
         ap.error("--confirm needs --alliance red|blue")
 
@@ -165,6 +169,14 @@ def _run(c, a) -> int:
         if r["ok"]:
             write_files(a.confirm, r["files"])
             print(f"CONFIRMED {a.confirm} {a.alliance}", flush=True)
+        return r["rc"]
+    if a.rescore:
+        r = c.rescore.remote(a.rescore)
+        for line in r["tail"][-12:]:
+            print(f"cloud: {line}", flush=True)
+        if r["ok"]:
+            write_files(a.rescore, r["files"])
+            print(f"RESCORED {a.rescore}", flush=True)
         return r["rc"]
     r = c.forget.remote(a.forget)
     for line in r["tail"]:

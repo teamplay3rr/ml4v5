@@ -240,6 +240,19 @@ def confirm(name: str, alliance: str, swap: bool, run_id: str = "", rev: str = "
     return _result("confirm", rc, tail, files=_files(name) if rc == 0 else {})
 
 
+@app.function(image=analysis_image, volumes=VOLS, secrets=SECRETS, cpu=2.0, memory=8192, timeout=1800)
+def rescore(name: str) -> dict:
+    """Redo the goal stacks and team play from the saved stack readings (stacks_raw.json.gz, no video pass): after a
+    change to the stack rules, the finished matches take it in seconds."""
+    _attach()
+    rc, tail = _sh(_py("-m", "ml4v5.stacks", name, "--rescore"))
+    if rc == 0:
+        rc, more = _sh(_py("-m", "ml4v5.scouting", name))
+        tail += more
+    WORK.commit()
+    return _result("rescore", rc, tail, files=_files(name) if rc == 0 else {})
+
+
 @app.function(image=analysis_image, volumes=VOLS, cpu=1.0, memory=2048, timeout=600)
 def forget(name: str) -> dict:
     """Delete a match from the cloud storage: its folder, its SAM 2 work, and its clip when no other match uses it."""

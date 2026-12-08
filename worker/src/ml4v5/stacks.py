@@ -473,6 +473,62 @@ def hidden_start(states: list[dict], kind, t_start: float) -> tuple[list[dict], 
     return [{"t": round(t_start, 2), **setup}] + states, True
 
 
+# Field setup lock: every match starts from SETUP (Neutral + Center Goals one yellow, Alliance Goals empty: no
+# preloads on Goals). The reader's first readings used to be taken as the start (24 of 72 Goals wrong 1 s in on 8
+# test matches: phantom red + blue Pins on the Center Goal, a phantom Cup, missing setup yellows).
+SETUP_LOCK = os.environ.get("VEX_SETUP_LOCK", "1") != "0"
+SETUP_SETTLE_S = 1.0    # nothing can be scored this soon after the start: readings before it are the setup
+AT_GOAL_MM = 600        # a robot centre this close to the Goal (around the change, CREDIT_WIN) = a robot at the Goal.
+                        # On 8 test matches real auto scores came at 124-470 mm, phantoms at 614-1165 mm.
+
+
+def nearest_robot_mm(t: float, gaps: list, goal, robots: list) -> float:
+    """Closest any robot centre came to the Goal around a change at t (same window as credit())."""
+    gp = [g for g in gaps if g[1] <= t + 0.2 and g[1] >= t - 3.5]
+    t_ref = gp[-1][0] + 0.5 * (gp[-1][1] - gp[-1][0]) if gp else t
+    best = math.inf
+    for r in robots:
+        for s in track_at(r["samples"], t_ref + CREDIT_WIN[0], t + CREDIT_WIN[1]):
+            best = min(best, math.hypot(s["x"] - goal.x, s["y"] - goal.y))
+    return best
+
+
+def lock_setup(states: list[dict], gaps: list, goal, robots: list, t_start: float, t_auto_end: float,
+               t_begin: float | None = None) -> tuple[list[dict], bool, list[dict]]:
+    """Start every Goal from the field setup and keep the reader's misreads out of it.
+      - the state before the start and in the first SETUP_SETTLE_S s is SETUP, whatever was read;
+      - during auto a change counts only with a robot at the Goal (nearest_robot_mm <= AT_GOAL_MM);
+      - all match long, taking a setup yellow off needs a robot at the Goal (legal but very rare).
+    A rejected change is dropped; later readings are compared with the last kept state.
+    -> (states, hidden at the start, rejected changes [{t, state, nearest_mm}])."""
+    base = SETUP[goal.kind]
+    hid = not states or states[0]["t"] > t_start + START_GRACE_S
+    t0 = min([t_start] + ([states[0]["t"]] if states else []) + ([t_begin] if t_begin is not None else []))
+    out, rejected = [{"t": round(t0, 2), **base}], []
+    for i, s in enumerate(states):
+        if s["t"] < t_start + SETUP_SETTLE_S:
+            continue
+        cur = out[-1]
+        if all(s[k] == cur[k] for k in KEYS):
+            continue
+        took = [k for k in KEYS if s[k] < cur[k] and s[k] < base[k]]
+        if took and any(all(x[k] >= base[k] for k in took) for x in states[i + 1:]):
+            # a setup piece "taken off" that is back later was hidden, not removed (removing one is very rare;
+            # moa_q62 left neutral read empty 4.7-27.6 s behind a robot)
+            s = {**s, **{k: base[k] for k in took}}
+            if all(s[k] == cur[k] for k in KEYS):
+                continue
+            took = []
+        if s["t"] <= t_auto_end or took:
+            near = nearest_robot_mm(s["t"], gaps, goal, robots)
+            if near > AT_GOAL_MM:
+                rejected.append({"t": s["t"], "state": {k: s[k] for k in KEYS},
+                                 "nearest_mm": None if math.isinf(near) else round(near)})
+                continue
+        out.append(dict(s))
+    return out, hid, rejected
+
+
 def state_at(states: list[dict], t: float) -> dict:
     s = {k: 0 for k in KEYS}
     for st in states:
@@ -1218,10 +1274,16 @@ def finish(match: str, pins_model: str, raw: dict, views: dict | None = None, to
     for g in GOALS:
         states, gaps = filter_goal(readings[g.id])
         states, dips = drop_dips(states)
-        states, hid = hidden_start(states, g.kind, meta["start"])
+        rejected = []
+        if SETUP_LOCK:
+            states, hid, rejected = lock_setup(states, gaps, g, robots, meta["start"], meta["start"] + 15.0,
+                                               meta.get("t_begin"))
+        else:
+            states, hid = hidden_start(states, g.kind, meta["start"])
         states, post = after_buzzer(states, readings[g.id], meta["driver_start"] + 105.0, meta["t_end"])
         goals_out.append({"id": g.id, "kind": g.kind.value, "color": g.color.value if g.color else None, "quadrant": g.quadrant,
                           "x": g.x, "y": g.y, "states": states, "gaps": gaps, "dips_removed": dips, "hidden_at_start": hid, "changed_after_buzzer": post,
+                          "setup_rejected": rejected,
                           "top_cut_readings_held": held.get(g.id, 0),
                           "clear_pct": round(100 * sum(c is not None for _, c in readings[g.id]) / max(1, len(readings[g.id])), 1)})
         for a, b in zip(states, states[1:]):
@@ -1268,6 +1330,14 @@ def finish(match: str, pins_model: str, raw: dict, views: dict | None = None, to
     for g in goals_out:
         auto_states[g["id"]], auto_src[g["id"]] = pause_state(readings[g["id"]], t_auto, meta["driver_start"],
                                                                state_at(g["states"], t_auto))
+        at15 = state_at(g["states"], t_auto)
+        if SETUP_LOCK and auto_states[g["id"]] != at15:
+            # the pause reading may differ from the locked state only by a piece placed at the very end of auto,
+            # i.e. with a robot at the Goal then; otherwise it is the same misread the lock kept out
+            gobj = next(x for x in GOALS if x.id == g["id"])
+            if nearest_robot_mm(t_auto, g["gaps"], gobj, robots) > AT_GOAL_MM:
+                auto_states[g["id"]] = at15
+                auto_src[g["id"]] += "; differs from the setup-locked state with no robot at the Goal: state at 0:15"
     auto_sc = score_state(auto_states, auto_toggles, mid, end=False)
     ar, ab = sum(auto_sc["red"].values()), sum(auto_sc["blue"].values())
     auto_bonus = auto_bonus_of(ar, ab)
