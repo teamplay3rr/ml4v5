@@ -79,6 +79,9 @@ PILE_N, PILE_PX, PILE_HOLD_S = 3, 15, 1.0
 # --looks also vets re-prompt boxes: a box whose crop looks more like the robot's partner than like itself
 # (by LOOK_VETO, both galleries >= 3 crops) isn't given to it.
 LOOK_VETO = 0.05
+DINO_SIZE = 224                     # DINOv2 input: crop padded to a square, ImageNet mean / std
+DINO_MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+DINO_STD = np.array([0.229, 0.224, 0.225], np.float32)
 # --veto-all (default on): ... more like ANY of the other 3 robots (a red robot's plate can show inside a blue
 # robot's YOLO box, so the plate gate alone would let it through).
 # --cross-swap (default on): the after-contact swap check (LOOK_SWAP_D) for every pair, not only partners.
@@ -565,14 +568,27 @@ def near(a, b, g: float) -> bool:
     return not (a[2] + g < b[0] or b[2] + g < a[0] or a[3] + g < b[1] or b[3] + g < a[1])
 
 
+def dino_prep(img, box, pad=0.05):
+    """A robot's box (+pad) as a DINOv2 input tensor (3, DINO_SIZE, DINO_SIZE); None for a crop under 8 px."""
+    x0, y0, x1, y1 = [float(v) for v in box]
+    px, py = pad * (x1 - x0), pad * (y1 - y0)
+    H, W = img.shape[:2]
+    c = img[int(max(0, y0 - py)):int(min(H, y1 + py)), int(max(0, x0 - px)):int(min(W, x1 + px))]
+    if c.shape[0] < 8 or c.shape[1] < 8:
+        return None
+    s = DINO_SIZE / max(c.shape[:2])
+    r = cv2.resize(c, (max(1, round(c.shape[1] * s)), max(1, round(c.shape[0] * s))), interpolation=cv2.INTER_CUBIC)
+    canvas = np.full((DINO_SIZE, DINO_SIZE, 3), 127, np.uint8)
+    y, x = (DINO_SIZE - r.shape[0]) // 2, (DINO_SIZE - r.shape[1]) // 2
+    canvas[y:y + r.shape[0], x:x + r.shape[1]] = r
+    return ((canvas[:, :, ::-1].astype(np.float32) / 255.0 - DINO_MEAN) / DINO_STD).transpose(2, 0, 1)
+
+
 class Looks:
     """--looks: partner swap check by appearance around each contact (see LOOK_* above)."""
 
     def __init__(self, alliance: list[str], keeper: Keeper):
-        import sys
-        sys.path.insert(0, str(ROOT / "scripts"))
-        from eval_dino import prep
-        self.prep, self.keeper = prep, keeper
+        self.prep, self.keeper = dino_prep, keeper
         self.alliance, self.veto_all = alliance, False
         self.model = torch.hub.load("facebookresearch/dinov2", "dinov2_vits14", verbose=False).cuda().eval()
         self.pairs = [tuple(r for r in range(len(alliance)) if alliance[r] == a) for a in dict.fromkeys(alliance)]
@@ -594,7 +610,7 @@ class Looks:
 
     @staticmethod
     def _sim(q: list, g: list) -> float:
-        """mean over q of the mean of its 5 best cosine similarities in g (eval_dino.scores)."""
+        """mean over q of the mean of its 5 best cosine similarities in g."""
         sim = np.array(q) @ np.array(g).T
         return float(np.sort(sim, axis=1)[:, -min(5, sim.shape[1]):].mean())
 

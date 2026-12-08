@@ -27,7 +27,7 @@ from pathlib import Path
 
 import numpy as np
 
-from .jsonio import Busy, commit_files, folder_lock, recover_commit, safe_name, write_json  # noqa: F401 (re-export)
+from .jsonio import Busy, commit_files, folder_lock, recover_commit, safe_name
 
 ROOT = Path(__file__).resolve().parents[2]
 FILE = "names_confirmed.json"

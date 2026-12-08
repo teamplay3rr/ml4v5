@@ -2,7 +2,7 @@
 
 The tracker knows red from blue, but at the start it hands the two team numbers of an alliance out
 arbitrarily. Here every plate crop is scored against just those two numbers: P(number | crop) from a CTC
-text recogniser (PP-OCRv4, from rapidocr-onnxruntime). A crop votes only when one number fits it well and
+text recogniser (PP-OCRv4, ml4v5.platecheck.REC_MODEL). A crop votes only when one number fits it well and
 clearly better than the other; the votes of both robots decide the alliance, or nobody does (None).
 """
 from __future__ import annotations
@@ -58,11 +58,8 @@ def ctc_logp(logp: np.ndarray, ids: list[int]) -> np.ndarray:
 
 
 class PlateReader:
-    def __init__(self, model: Path | None = None):
+    def __init__(self, model: Path):
         import onnxruntime as ort
-        if model is None:
-            import rapidocr_onnxruntime as ro
-            model = next((Path(ro.__file__).parent / "models").glob("*rec*.onnx"))
         self.s = ort.InferenceSession(str(model), providers=["CPUExecutionProvider"])
         chars = [""] + self.s.get_modelmeta().custom_metadata_map["character"].splitlines() + [" "]
         self.ids = {c: i for i, c in enumerate(chars)}

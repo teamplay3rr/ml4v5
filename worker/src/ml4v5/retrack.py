@@ -11,7 +11,6 @@ smoothing - runs from that cache, so tracking ideas can be tried without re-runn
 from __future__ import annotations
 
 import argparse
-import gzip
 import json
 import os
 import time
@@ -20,6 +19,7 @@ from pathlib import Path
 import numpy as np
 
 from .bidir import forward_only, track_two_way
+from .cache import load_cache
 from .field import in_midfield, side_of_auto_line
 from .jsonio import write_json
 from .postprocess import build_robots
@@ -29,18 +29,6 @@ from .samlink import link_sam2
 ROOT = Path(__file__).resolve().parents[2]
 AUTO_S = 15.0
 PLATE_NEAR_S = float(os.environ.get("VEX_PLATE_NEAR_S", 1.5))   # see fill_alliance_from_fingerprints
-
-
-def save_cache(path: Path, frames: list[dict]) -> None:
-    # written atomically (tmp + os.replace, so a killed write can't leave a truncated cache that makes the match
-    # unretryable) at gzip level 6 (much faster than the default 9, slightly larger). The JSON inside is unchanged.
-    from .jsonio import write_json_gz
-    write_json_gz(path, frames)
-
-
-def load_cache(path: Path) -> list[dict]:
-    with gzip.open(path, "rt", encoding="utf-8") as f:
-        return json.load(f)
 
 
 def build_states(frames: list[dict], assign: list) -> list[dict]:

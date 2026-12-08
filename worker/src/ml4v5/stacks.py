@@ -200,44 +200,6 @@ def one_per_rung(out: dict, cands: dict, boxes: np.ndarray) -> dict:
     return out
 
 
-def column_members(goal_boxes: dict, cols: dict, boxes: np.ndarray) -> dict:
-    """The simpler rule (straight column + following a leaning stack upwards, no connection to the Goal needed),
-    used for counting the labelled crops: inside a crop the Goal's box is only
-    estimated, so requiring each stack to connect to it would drop labelled pieces. -> {goal id: [box index]}.
-
-    Start: the pieces in the Goal's straight stack column (`column`). Then the stack is followed upwards piece by
-    piece: a piece counts when it sits above the top of the stack so far, close to it sideways (CHAIN_DX goal
-    widths) and without a gap (CHAIN_GAP piece heights). That keeps the top of a stack that leans in the image
-    (goals near the edge of a wide-angle view look tilted), which the straight column cut off. A piece reachable
-    from two Goals goes to the one whose stack it continues most closely."""
-    if not len(boxes):
-        return {g: [] for g in goal_boxes}
-    cx = (boxes[:, 0] + boxes[:, 2]) / 2
-    cy = (boxes[:, 1] + boxes[:, 3]) / 2
-    bh = np.maximum(1e-6, boxes[:, 3] - boxes[:, 1])
-    claim: dict[int, tuple[float, str]] = {}            # piece -> (how far off its stack line, goal)
-    for g, gb in goal_boxes.items():
-        col = cols[g]
-        gw = max(1e-6, gb[2] - gb[0])
-        base = [i for i in range(len(boxes)) if col[0] <= cx[i] <= col[2] and col[1] <= cy[i] <= col[3]]
-        members = {i: abs(cx[i] - (gb[0] + gb[2]) / 2) / gw for i in base}
-        if members:
-            top = min(members, key=lambda i: cy[i])
-            for i in sorted(range(len(boxes)), key=lambda k: -cy[k]):
-                if i in members or cy[i] >= cy[top] or cy[i] < col[1] - 0.5 * (col[3] - col[1]):
-                    continue
-                off = abs(cx[i] - cx[top]) / gw
-                if off <= CHAIN_DX and cy[top] - cy[i] <= CHAIN_GAP * max(bh[top], bh[i]):
-                    members[i] = off
-                    top = i
-        for i, off in members.items():
-            if i not in claim or off < claim[i][0]:
-                claim[i] = (off, g)
-    out = {g: [] for g in goal_boxes}
-    for i, (_, g) in claim.items():
-        out[g].append(i)
-    return out
-
 def overlap_frac(a, b) -> float:
     """Share of rectangle a covered by rectangle b."""
     iw = max(0.0, min(a[2], b[2]) - max(a[0], b[0])); ih = max(0.0, min(a[3], b[3]) - max(a[1], b[1]))

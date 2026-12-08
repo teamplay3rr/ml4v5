@@ -31,7 +31,6 @@ from .track import MAX_SPEED, ROBOT_HALF_MM
 HZ = 10.0
 SMOOTH_SIGMA_S = 0.25
 SPIKE_MM = 250.0
-MOVING_MM_S = 150.0
 
 
 def despike(xy: np.ndarray, observed: np.ndarray, half: int = 3) -> np.ndarray:

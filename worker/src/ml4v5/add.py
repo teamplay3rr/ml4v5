@@ -51,8 +51,6 @@ SCAN_EVERY_S = 2.0
 MIN_RUN_S = 30             # shorter name runs are bracket / intro graphics, not a match
 MATCH_LEN_S = 150           # auto 15 + pause + driver 105 + margin: the clip is cut so the whole match fits
 PRE_S, POST_S = 30.0, 240.0  # livestream cut around --at: auto 15 + pause (up to ~90 s) + driver 105 + margin
-STEPS = ("analyze", "robotevents", "tracking", "stacks", "scouting")
-ROUNDS = {2: "Qualifier", 3: "QF", 4: "SF", 5: "Final", 6: "R16"}
 ROUND_CODE = {2: "q", 3: "qf", 4: "sf", 5: "f", 6: "r16"}
 
 # ---------------------------------------------------------------- parsing (no network)
@@ -228,13 +226,6 @@ def ref_fits(ref: dict | None, m: dict) -> bool:
     if i is not None:       # one number: 'SF 2' = bracket 2; 'Final 2' = final match 2
         return m.get("instance") == i or (ref["round"] == 5 and m.get("matchnum") == i)
     return True
-
-
-def match_label(m: dict) -> str:
-    """RobotEvents-style name from {round, instance, matchnum}."""
-    if m["round"] == 2:
-        return f"Qualifier #{m['matchnum']}"
-    return f"{ROUNDS.get(m['round'], 'Match')} #{m.get('instance')}-{m.get('matchnum')}"
 
 
 _STOP = {"vex", "v5", "v5rc", "vrc", "robotics", "robot", "competition", "signature", "sig", "event", "high", "school",

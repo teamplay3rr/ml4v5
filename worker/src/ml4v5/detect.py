@@ -18,11 +18,6 @@ class Detections:
     conf: np.ndarray   # (N,)
     cls: np.ndarray    # (N,) int
 
-    def of(self, *names: str, names_map: dict[int, str]) -> "Detections":
-        ids = [k for k, v in names_map.items() if v in names]
-        m = np.isin(self.cls, ids)
-        return Detections(self.xyxy[m], self.conf[m], self.cls[m])
-
     def __len__(self) -> int:
         return len(self.conf)
 
@@ -38,7 +33,6 @@ class Detector:
         self.size = int(h) if isinstance(h, int) else int(ast.literal_eval(meta["imgsz"])[0])
         self.conf, self.iou = conf, iou
         self._lock = threading.Lock()      # one GPU run at a time
-        self.provider = self.sess.get_providers()[0]
 
     def _letterbox(self, img: np.ndarray):
         h, w = img.shape[:2]

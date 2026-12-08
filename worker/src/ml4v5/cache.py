@@ -1,4 +1,4 @@
-"""The per-match detection cache (data/analysis/<name>/dets.json.gz) and a forward video reader.
+"""The per-match detection cache (data/analysis/<name>/dets.json.gz).
 
 analyze.py writes the cache once: every processed frame with shot score, alignment warp and
 every YOLO robot detection inside the field (field position, box, plate colour, appearance, foot pixel).
@@ -9,9 +9,6 @@ from __future__ import annotations
 import gzip
 import json
 from pathlib import Path
-
-import cv2
-import numpy as np
 
 from .jsonio import write_json_gz
 
@@ -34,27 +31,3 @@ def overhead_min(adir: Path) -> float:
 def load_cache(path: Path) -> list[dict]:
     with gzip.open(path, "rt", encoding="utf-8") as f:
         return json.load(f)
-
-
-class Video:
-    """Forward-only frame reader: seeking decodes from the previous keyframe every time (slow), so
-    short gaps are decoded forward and only long jumps seek."""
-
-    def __init__(self, path: Path):
-        self.cap = cv2.VideoCapture(str(path))
-        self.pos = -1
-
-    def read(self, i: int) -> np.ndarray | None:
-        if i <= self.pos or i - self.pos > 90:
-            self.cap.set(cv2.CAP_PROP_POS_FRAMES, i)
-            self.pos = i - 1
-        while self.pos < i - 1:
-            self.cap.grab()
-            self.pos += 1
-        ok, img = self.cap.read()
-        self.pos += 1
-        return img if ok else None
-
-    def release(self) -> None:
-        self.cap.release()
-

@@ -65,6 +65,7 @@ from pathlib import Path
 
 from ml4v5 import upload
 from ml4v5.jsonio import Busy, folder_lock, safe_name
+from ml4v5.upload import now_iso
 
 ROOT = Path(__file__).resolve().parents[2]
 LOG_DIR = ROOT / "data" / "logs"
@@ -90,10 +91,6 @@ MONTHLY_MAX = int(os.environ.get("VEX_WORKER_MONTHLY_MAX") or 0)
 ADD_TOTAL_S = _env_min("VEX_WORKER_ADD_MIN", 90)
 ADD_SILENT_S = _env_min("VEX_WORKER_SILENT_MIN", 20)
 CONFIRM_TOTAL_S = _env_min("VEX_WORKER_CONFIRM_MIN", 20)
-
-
-def now_iso() -> str:
-    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def _best(fn, *args, **kw):

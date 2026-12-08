@@ -19,6 +19,7 @@ import cv2
 import numpy as np
 
 from .autocal import KNOWN, GOAL_RADIUS_MM, auto_calibrate, consensus_calibrate, ground_center
+from .cache import save_cache
 from .calibrate import Calibration
 from .detect import Detector
 from .field import FIELD_HALF
@@ -26,7 +27,7 @@ from .parallel import ordered
 from .plates import alliances
 from .shots import OVERHEAD_MIN, ShotClassifier, small_gray, to_reference
 from .jsonio import write_json
-from .retrack import retrack, save_cache
+from .retrack import retrack
 from .track import ROBOT_HALF_MM, appearance
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -112,11 +113,6 @@ def read_frame(video: Path, idx: int) -> np.ndarray:
     if not ok:
         raise RuntimeError(f"cannot read frame {idx}")
     return f
-
-
-def field_to_px(H: np.ndarray, warp: np.ndarray, xy: np.ndarray) -> np.ndarray:
-    ref = cv2.perspectiveTransform(np.asarray(xy, np.float64).reshape(-1, 1, 2), np.linalg.inv(H)).reshape(-1, 2)
-    return ref @ warp[:, :2].T + warp[:, 2]
 
 
 def main() -> None:

@@ -4,7 +4,7 @@ Per robot: a constant-velocity Kalman filter. Each overhead frame, detections ar
 robots with the Hungarian algorithm using distance, alliance (license-plate colour inside the
 robot box, or the side of the Autonomous Line during auto), and appearance (colour histogram)
 when re-acquiring a robot that has been out of sight. Off-camera / occluded robots coast and are
-flagged `predicted`; `fill_gaps` later replaces coasting with interpolation between sightings.
+flagged `predicted`.
 """
 from __future__ import annotations
 
@@ -205,19 +205,3 @@ class Tracker:
             self.tracks[i].update(dets[j], t)
             out.append((i, j))
         return out
-
-
-def fill_gaps(samples: list[dict], max_gap_s: float = 30.0) -> None:
-    """Offline: replace coasted positions with straight-line interpolation between sightings.
-
-    samples: time-ordered dicts with keys t, x, y, status for ONE robot. Modified in place.
-    """
-    obs = [i for i, s in enumerate(samples) if s["status"] == "observed"]
-    for a, b in zip(obs, obs[1:]):
-        ta, tb = samples[a]["t"], samples[b]["t"]
-        if b - a <= 1 or tb - ta > max_gap_s:
-            continue
-        for k in range(a + 1, b):
-            f = (samples[k]["t"] - ta) / (tb - ta)
-            samples[k]["x"] = samples[a]["x"] + f * (samples[b]["x"] - samples[a]["x"])
-            samples[k]["y"] = samples[a]["y"] + f * (samples[b]["y"] - samples[a]["y"])

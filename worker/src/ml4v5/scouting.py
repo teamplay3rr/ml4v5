@@ -99,10 +99,6 @@ def read_seconds(rows: list, P: dict) -> int:
     return len({math.floor(t - a0) for t, c in rows if in_play(t, P) and c in COLORS})
 
 
-def play_overlap(t0: float, t1: float, P: dict) -> float:
-    return sum(max(0.0, min(t1, b) - max(t0, a)) for a, b in (P["auto"], P["driver"]))
-
-
 # ----------------------------------------------------------------------------- toggles
 def debounce(rows: list, hold: int = TOGGLE_HOLD) -> list[tuple[float, str]]:
     """[(t, colour)] readings -> [(t_change, colour)] debounced state changes; starts yellow (all toggles start
@@ -267,7 +263,7 @@ def analyze_match(tracks: dict, stacks: dict, match: str) -> dict:
 
     # ---- toggles
     touch_by = {q: {ri: touches(r, *TOGGLE_XY[q]) for ri, r in enumerate(robots)} for q in TOGGLE_XY}
-    tog_out, flips_all = [], []
+    tog_out = []
     tstats = {t: {"defend": {"n": 0, "success": 0, "unjudged": 0}, "attack": {"n": 0, "success": 0, "unjudged": 0},
                   "flips": 0} for t in teams}
     for q, (tx, ty) in TOGGLE_XY.items():
@@ -325,7 +321,6 @@ def analyze_match(tracks: dict, stacks: dict, match: str) -> dict:
                                "x": s["x"], "y": s["y"], "goal": None, "success": ok, "period": period_of(t0, P),
                                "toggle": q, "confidence": conf})
         attempts.sort(key=lambda a: a["t0"])
-        flips_all += flips
         tog_out.append({"id": q, "owner": owner, "pct": toggle_pct(changes, P),
                         "n_readings": n_read, "coverage_pct": coverage, "read": is_read,
                         "how": ((stacks.get("meta") or {}).get("toggles") or {}).get(q, {}).get("how"),

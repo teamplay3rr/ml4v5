@@ -1,13 +1,11 @@
 """Two-way tracking: run the tracker forward AND backward in time over the cached detections,
-then fuse the two, and repair same-alliance identity swaps over the whole match.
+and repair same-alliance identity swaps over the whole match.
 
 Why: a forward tracker is good right after it has seen a robot and bad when it re-acquires one
 after a gap (that's where identity mix-ups happen). Running backward from later known positions
-has the opposite strengths. For each detection the pass that saw that robot most
-recently in its own direction of travel (smallest "unseen" time) wins, so every re-acquisition is
-decided by the side that was tracking continuously.
+has the opposite strengths.
 
-After fusing, `repair_identities` looks at each alliance's two robots across the match. Between
+The forward pass gives the labels; `repair_identities` looks at each alliance's two robots across the match. Between
 risky moments (camera cut, a robot unseen, the two robots close together) identities are
 trusted; at each risky moment it decides keep-or-swap with a small Viterbi over appearance
 (colour histograms vs each robot's match-wide look) and motion plausibility.
@@ -17,14 +15,12 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from scipy.optimize import linear_sum_assignment
 
 from .track import MAX_SPEED, RobotDet, Tracker, hist_distance
 
 RISK_UNSEEN_S = 0.5
 FP_HARD = __import__("os").environ.get("VEX_FP_HARD", "1") == "1"   # fingerprint colour = hard constraint
 RISK_CLOSE_MM = 550.0
-BACKWARD_MARGIN_S = RISK_UNSEEN_S     # backward wins a dispute only if forward was blind this much longer
 
 
 def to_det(d: dict) -> RobotDet:
@@ -60,23 +56,6 @@ def run_pass(frames: list[dict], teams: list[str], reverse: bool) -> PassResult:
     return PassResult(assign)
 
 
-def align_backward(fwd: PassResult, bwd: PassResult, alliance: list[str]) -> list[int]:
-    """Backward-pass track ids -> forward ids (they started from opposite ends of the match)."""
-    n = len(alliance)
-    co = np.zeros((n, n))
-    for fa, ba in zip(fwd.assign, bwd.assign):
-        for j, (i, _) in fa.items():
-            if j in ba:
-                co[i, ba[j][0]] += 1
-    big = 1e9
-    C = -co + np.array([[0 if alliance[a] == alliance[b] else big for b in range(n)] for a in range(n)])
-    r, c = linear_sum_assignment(C)
-    m = [0] * n
-    for a, b in zip(r, c):
-        m[b] = a
-    return m
-
-
 def risky_segments(frames: list[dict], labelings: list[list], ka: int, kb: int) -> list[int]:
     """Segment id per frame for one alliance (-1 = camera cut). A new segment starts wherever any
     labeling (forward / backward) re-acquires one of the two robots after > RISK_UNSEEN_S, or the
@@ -105,63 +84,6 @@ def risky_segments(frames: list[dict], labelings: list[list], ka: int, kb: int) 
             sid += 1; cur_open = True
         seg.append(sid)
     return seg
-
-
-def fuse(frames: list[dict], fwd: PassResult, bwd: PassResult, bmap: list[int], alliance: list[str]):
-    """Per frame: robot -> det index, in the forward pass's labels. Returns (assignments, stats).
-
-    1. per alliance, cut the match into segments at every moment either pass could have swapped
-       the two robots; inside a segment the backward labels are permuted to agree with forward
-       (majority vote) - which robot is which is decided later by repair_identities
-    2. per detection: if the passes still disagree, the pass that saw that robot most recently in
-       its own direction of travel wins (it didn't just re-acquire it); forward keeps steady tracks,
-       backward has to beat it by BACKWARD_MARGIN_S so near-ties can't flip identities frame to frame"""
-    f_lab = [{i: j for j, (i, _) in a.items()} for a in fwd.assign]
-    b_lab = [{bmap[i]: j for j, (i, _) in a.items()} for a in bwd.assign]
-    perm = [dict() for _ in frames]          # per frame: backward robot -> forward robot
-    for ally in ("red", "blue"):
-        ka, kb = [k for k, a in enumerate(alliance) if a == ally]
-        seg = risky_segments(frames, [f_lab, b_lab], ka, kb)
-        votes: dict[int, list] = {}
-        for fi, sid in enumerate(seg):
-            if sid < 0:
-                continue
-            v = votes.setdefault(sid, [0, 0])
-            for k, o in ((ka, kb), (kb, ka)):
-                j = b_lab[fi].get(k)
-                if j is not None and f_lab[fi].get(k) == j:
-                    v[0] += 1
-                elif j is not None and f_lab[fi].get(o) == j:
-                    v[1] += 1
-        for fi, sid in enumerate(seg):
-            swap = sid >= 0 and votes[sid][1] > votes[sid][0]
-            perm[fi][ka], perm[fi][kb] = (kb, ka) if swap else (ka, kb)
-    out, agree, won_f, won_b = [], 0, 0, 0
-    for fi, (f, fa, ba) in enumerate(zip(frames, fwd.assign, bwd.assign)):
-        if f["dets"] is None:
-            out.append(None)
-            continue
-        claims = []
-        for j in range(len(f["dets"])):
-            a = fa.get(j)
-            b = ba.get(j)
-            b = (perm[fi][bmap[b[0]]], b[1]) if b else None
-            if a and b and a[0] == b[0]:
-                agree += 1
-                claims.append((-1e3, j, a[0], ""))
-            else:
-                if a:
-                    claims.append((a[1], j, a[0], "f"))
-                if b:   # backward only overrides a forward re-acquisition, never a steady track
-                    claims.append((b[1] + BACKWARD_MARGIN_S, j, b[0], "b"))
-        got, used = {}, set()
-        for unseen, j, k, src in sorted(claims):
-            if k in got or j in used:
-                continue
-            got[k] = j; used.add(j)
-            won_f += src == "f"; won_b += src == "b"
-        out.append(got)
-    return out, {"agree": agree, "disputed_won_by_forward": won_f, "disputed_won_by_backward": won_b}
 
 
 W_FORWARD = 1.0       # cost of overruling the forward pass's link at a risky moment

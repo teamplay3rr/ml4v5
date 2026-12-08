@@ -1,26 +1,8 @@
-"""Video ingest: YouTube link -> one match clip, 720p / 30 fps / H.264.
-
-Input is YouTube links only.
-For a livestream VOD the match start timestamp is supplied with the link; the clip is cut
-START - 3 s .. START + 2:10 (15 s auto + 1:45 driver + ~5 s settle + margin).
-"""
+"""Video ingest helpers: timestamps ('1:02:03'), the 720p / 30 fps / H.264 match clip, and its size and frame rate."""
 from __future__ import annotations
 
-import re
 import subprocess
-from dataclasses import dataclass
 from pathlib import Path
-
-
-MATCH_SECONDS = 15 + 105
-PRE_ROLL = 3.0
-POST_ROLL = 10.0
-
-_YT = re.compile(r"^(https?://)?(www\.|m\.)?(youtube\.com/(watch\?v=|live/|shorts/)|youtu\.be/)[\w-]{11}")
-
-
-def is_youtube_url(url: str) -> bool:
-    return bool(_YT.match(url.strip()))
 
 
 def parse_timestamp(ts: str | float | int) -> float:
@@ -34,16 +16,6 @@ def parse_timestamp(ts: str | float | int) -> float:
     for p in parts:
         secs = secs * 60 + p
     return secs
-
-
-@dataclass
-class Clip:
-    path: Path
-    start_in_source: float   # seconds into the source video where the clip begins
-    title: str
-    fps: float
-    width: int
-    height: int
 
 
 def normalize(src: Path, dst: Path, height: int = 720, fps: int = 30) -> None:

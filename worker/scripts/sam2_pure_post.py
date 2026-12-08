@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -21,18 +20,11 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 from ml4v5.autocal import ground_center  # noqa: E402
+from ml4v5.cache import load_cache  # noqa: E402
+from ml4v5.media import ffmpeg  # noqa: E402
 from ml4v5.postprocess import build_robots  # noqa: E402
-from ml4v5.retrack import load_cache  # noqa: E402
 from ml4v5.shots import to_reference  # noqa: E402
 from ml4v5.track import ROBOT_HALF_MM  # noqa: E402
-
-
-def ffmpeg() -> str:
-    exe = shutil.which("ffmpeg")
-    if exe:
-        return exe
-    import imageio_ffmpeg
-    return imageio_ffmpeg.get_ffmpeg_exe()
 
 
 def main() -> None:

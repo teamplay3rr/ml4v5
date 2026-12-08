@@ -53,17 +53,6 @@ class ToggleView:
         return self.seen_to_state[seen]
 
 
-def calibrate_from_votes(colors_seen_at_start: list[str], min_share: float = 0.7) -> ToggleView | None:
-    """Majority vote over the first ~2 s of detections; None if unclear (ask the user)."""
-    votes = [c for c in colors_seen_at_start if c in COLORS]
-    if not votes:
-        return None
-    best = max(COLORS, key=votes.count)
-    if votes.count(best) / len(votes) < min_share:
-        return None
-    return ToggleView.from_start_color(best)
-
-
 def back_view(owner: str) -> ToggleView:
     """Decoder for a toggle seen from outside its wall (the outer face): that face shows the quadrant owner's colour
     while the toggle is yellow (the start orientation), and rotating the prism keeps outer = succ(state)."""
@@ -74,5 +63,3 @@ def back_view(owner: str) -> ToggleView:
 
 START_WINDOW_S = 6.0      # "start" check window (camview rule geom+frame+start); robots flip toggles inside it
 PRE_START_S = 0.5         # reads up to this long after the start still show the start orientation
-
-

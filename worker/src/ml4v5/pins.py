@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import numpy as np
 
-PIN_CLASSES = ["pin_ry", "pin_by", "pin_yy", "pin_rb", "pin_half_red", "pin_half_blue", "pin_half_yellow", "cup"]
 CROP = 384                      # model input (px)
 ANCHOR_KINDS = ("robot", "goal_center", "goal_neutral", "goal_red", "goal_blue", "loader")
 GOAL_WIN, GOAL_BASE_AT = 4.6, 0.86   # goal window = 4.6 x the goal box; base bottom at 86% of its height
@@ -79,5 +78,3 @@ def merge(boxes: np.ndarray, scores: np.ndarray, cls: np.ndarray, cut: np.ndarra
                 continue
         keep.append(int(i))
     return np.array(sorted(keep), int)
-
-
