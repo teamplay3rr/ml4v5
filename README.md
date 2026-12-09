@@ -92,7 +92,7 @@ are downloaded and checked against their SHA-256, and files a newer release no l
 
 The [GitHub release](https://github.com/teamplay3rr/ml4v5/releases) carries:
 
-- `v6_sam` (robots, plates, goals, loaders, toggles) and `stacks_s5h` (Pins and Cups on a goal): YOLO11 models
+- `v6_sam` (robots, plates, goals, loaders, toggles) and `stacks_s10h` (Pins and Cups on a goal): YOLO11 models
   trained for ML4V5, as ONNX and PyTorch files (AGPL-3.0, like the Ultralytics code they were trained with).
   The analysis uses the ONNX files.
 - SAM 2.1 Hiera checkpoints (tiny, small, base+), from Meta, Apache-2.0.

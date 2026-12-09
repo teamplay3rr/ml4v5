@@ -1,6 +1,6 @@
 """Goal stacks over a match: read, filter, check, credit, score.
 
-  python -m ml4v5.stacks <match> [--pins stacks_s5h] [--toggle-every 15]
+  python -m ml4v5.stacks <match> [--pins stacks_s10h] [--toggle-every 15]
 
 Reads data/analysis/<match>/{dets.json.gz, calibration.json, tracks.json, official.json} and the video,
 writes data/analysis/<match>/stacks.json. One pass over the cached (overhead) frames:
@@ -1114,7 +1114,7 @@ def run(match: str, pins_model: str, toggle_every: int, toggle_views: str | None
     return finish(match, pins_model, raw, toggle_views=toggle_views, write_view=True)
 
 
-PINS_MODEL = "stacks_s5h"     # default stack model (trained on labelled goal crops and reader windows)
+PINS_MODEL = "stacks_s10h"    # default stack model (trained on labelled goal crops and reader windows)
 TOGGLE_VIEWS = "camera"      # "camera" (camview.py rule "outer"), "camera-start" (rule geom+frame+start) or "literal"
 TOGGLE_MODES = {"camera": "outer", "camera-start": "geom+frame+start"}
 

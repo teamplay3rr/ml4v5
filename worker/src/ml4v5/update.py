@@ -149,6 +149,11 @@ def update_models(c, yes: bool, check: bool, first_run_auto: bool = False) -> No
     if have and have.get("tag") == rel["tag"] and have.get("files") == {a["name"]: a["sha256"] for a in rel["assets"]}:
         print(f"models: {rel['tag']}, up to date", flush=True)
         return
+    have_n = TAG_RE.match(str((have or {}).get("tag") or ""))
+    if have_n and int(have_n.group(1)) > int(TAG_RE.match(rel["tag"]).group(1)):
+        print(f"models: {have['tag']} on your Modal storage is newer than the release ({rel['tag']}); left as it is",
+              flush=True)
+        return
     old = (have or {}).get("files") or {}
     new = [a for a in rel["assets"] if old.get(a["name"]) != a["sha256"]]
     gone = [n for n in old if n not in {a["name"] for a in rel["assets"]}]
